@@ -150,19 +150,22 @@ export default function App() {
 
   return (
     <div className="min-h-screen min-h-[100dvh] w-full max-w-full overflow-x-hidden flex flex-col bg-[#F3F4F6] text-[#111827]">
-      {/* Mobile-First High-Contrast Header */}
+      {/* Responsive High-Contrast Header */}
       <header className="bg-white border-b-2 border-[#9CA3AF]">
-        <div className="w-full max-w-xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+        <div className="w-full max-w-[760px] lg:max-w-[1100px] mx-auto px-3 sm:px-6 py-2.5 lg:py-3.5 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={handleRestartForNewParticipant}
             className="min-h-[52px] min-w-0 flex-1 text-left py-1"
             title="Karşılama ekranına dön"
           >
-            <span className="block text-[20px] sm:text-[23px] font-extrabold text-[#111827] leading-tight tracking-tight">
+            <span className="block sm:inline text-[20px] sm:text-[24px] font-extrabold text-[#111827] leading-tight tracking-tight">
               Dijital Yem
             </span>
-            <span className="block text-[15px] sm:text-[16px] font-bold text-[#1F2937] leading-tight">
+            <span className="hidden sm:inline text-[22px] font-normal text-[#6B7280] mx-2">
+              —
+            </span>
+            <span className="block sm:inline text-[15px] sm:text-[20px] font-bold text-[#1F2937] leading-tight">
               SMS Güvenlik Atölyesi
             </span>
           </button>
@@ -171,16 +174,17 @@ export default function App() {
           <button
             type="button"
             onClick={handleOpenInstructorPanel}
-            className="min-h-[52px] shrink-0 text-[16px] font-extrabold text-[#111827] bg-[#F3F4F6] hover:bg-[#E5E7EB] border-2 border-[#4B5563] rounded-xl px-3.5 py-2 flex items-center gap-1.5"
+            className="min-h-[52px] shrink-0 text-[16px] sm:text-[17px] font-extrabold text-[#111827] bg-[#F3F4F6] hover:bg-[#E5E7EB] border-2 border-[#4B5563] rounded-xl px-3.5 sm:px-4 py-2 flex items-center gap-2"
           >
             <BarChart2 className="w-5 h-5 shrink-0" strokeWidth={2.3} aria-hidden="true" />
-            <span>Eğitmen</span>
+            <span className="sm:hidden">Eğitmen</span>
+            <span className="hidden sm:inline">Eğitmen Paneli</span>
           </button>
         </div>
       </header>
 
-      {/* Main Content — Edge-to-Edge Mobile First */}
-      <main className="flex-1 w-full px-2.5 sm:px-5 py-3.5 sm:py-6">
+      {/* Main Content — Edge-to-Edge on Mobile, Centered Spacious on Desktop */}
+      <main className="flex-1 w-full px-2.5 sm:px-6 py-3.5 sm:py-7 lg:py-10">
         {stage === 'welcome' && (
           <WelcomeScreen
             totalCount={SCENARIOS.length}

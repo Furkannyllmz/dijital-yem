@@ -116,9 +116,9 @@ export default function PhoneMockup({
       </div>
 
       {/* SMS Conversation Body */}
-      <div className="bg-white px-3.5 sm:px-5 py-4 sm:py-5">
+      <div className="bg-white px-3.5 sm:px-6 py-4 sm:py-6">
         {/* Incoming High-Contrast Message Bubble */}
-        <div className="bg-[#F3F4F6] border-2 border-[#6B7280] text-[#111827] rounded-2xl rounded-tl-sm px-4 py-4 text-[20px] sm:text-[22px] font-medium leading-[1.65] break-words [overflow-wrap:anywhere]">
+        <div className="sm:max-w-[92%] bg-[#F3F4F6] border-2 border-[#6B7280] text-[#111827] rounded-2xl rounded-tl-sm px-4 sm:px-5 py-4 text-[20px] sm:text-[22px] font-medium leading-[1.65] break-words [overflow-wrap:anywhere]">
           {isInteractive
             ? renderInteractiveMessage(
                 scenario.message,

@@ -1,10 +1,14 @@
 import { SCENARIOS } from '../data/scenarios';
+import { SEED_SESSIONS } from '../data/seedSessions';
 
+export const LOCAL_SESSIONS_KEY = 'dijital_yem_local_sessions_v2';
 export const STATS_STORAGE_KEY = 'dijital_yem_stats_v1';
 export const AUTH_STORAGE_KEY = 'dijital_yem_instructor_auth_v1';
 const LEGACY_SESSIONS_KEY = 'dijital_yem_sessions_v1';
 
 export const DEFAULT_INSTRUCTOR_PASSWORD = '1234';
+
+const SEED_ID_SET = new Set(SEED_SESSIONS.map((s) => s.sessionId));
 
 export function formatScoreAccusative(num) {
   const n = Math.abs(Number(num) || 0);
@@ -29,16 +33,16 @@ export function formatScoreAccusative(num) {
 
   const tens = (n / 10) % 10;
   const suffixByTens = {
-    1: "'unu", // 10'unu
-    2: "'sini", // 20'sini
-    3: "'unu", // 30'unu
-    4: "'ını", // 40'ını
-    5: "'sini", // 50'sini
-    6: "'ını", // 60'ını
-    7: "'ini", // 70'ini
-    8: "'ini", // 80'ini
-    9: "'ını", // 90'ını
-    0: "'ünü", // 100'ünü
+    1: "'unu",
+    2: "'sini",
+    3: "'unu",
+    4: "'ını",
+    5: "'sini",
+    6: "'ını",
+    7: "'ini",
+    8: "'ini",
+    9: "'ını",
+    0: "'ünü",
   };
 
   return `${n}${suffixByTens[tens] || "'unu"}`;
@@ -56,11 +60,92 @@ function createEmptyScenarioCounters() {
   return counters;
 }
 
-function buildStatsFromSessions(sessionsList) {
-  const safeSessions = Array.isArray(sessionsList) ? sessionsList : [];
+function sanitizeLocalSessions(rawList) {
+  if (!Array.isArray(rawList)) return [];
+
+  return rawList
+    .filter(
+      (s) =>
+        s &&
+        typeof s === 'object' &&
+        !s.isSeed &&
+        !SEED_ID_SET.has(s.sessionId) &&
+        Array.isArray(s.answers)
+    )
+    .map((session, idx) => {
+      const totalCount = Number(session.totalCount) || session.answers.length;
+      const correctCount =
+        typeof session.correctCount === 'number'
+          ? session.correctCount
+          : session.answers.filter((a) => a?.isCorrect).length;
+      const wrongCount = Math.max(0, totalCount - correctCount);
+      const linkClickCount =
+        typeof session.linkClickCount === 'number'
+          ? session.linkClickCount
+          : session.answers.filter((a) => a?.action === 'clicked_link').length;
+      const scorePercent =
+        typeof session.scorePercent === 'number'
+          ? session.scorePercent
+          : totalCount > 0
+          ? Math.round((correctCount / totalCount) * 100)
+          : 0;
+
+      return {
+        sessionId: session.sessionId || `local-katilimci-${idx + 1}`,
+        participantName: `Katılımcı ${SEED_SESSIONS.length + idx + 1}`,
+        isSeed: false,
+        completedAt: session.completedAt || new Date().toISOString(),
+        totalCount,
+        correctCount,
+        wrongCount,
+        linkClickCount,
+        scorePercent,
+        answers: session.answers,
+      };
+    });
+}
+
+function loadLocalOnlySessions() {
+  try {
+    const v2Raw = localStorage.getItem(LOCAL_SESSIONS_KEY);
+    if (v2Raw !== null) {
+      const parsed = JSON.parse(v2Raw);
+      return sanitizeLocalSessions(parsed);
+    }
+
+    // Migrate any pre-existing non-seed sessions from v1 storage once
+    const v1Raw = localStorage.getItem(STATS_STORAGE_KEY);
+    if (v1Raw) {
+      const parsedV1 = JSON.parse(v1Raw);
+      if (Array.isArray(parsedV1?.sessions) && parsedV1.sessions.length > 0) {
+        const migrated = sanitizeLocalSessions(parsedV1.sessions);
+        localStorage.setItem(LOCAL_SESSIONS_KEY, JSON.stringify(migrated));
+        return migrated;
+      }
+    }
+
+    const legacyRaw = localStorage.getItem(LEGACY_SESSIONS_KEY);
+    if (legacyRaw) {
+      const legacySessions = JSON.parse(legacyRaw);
+      if (Array.isArray(legacySessions) && legacySessions.length > 0) {
+        const migrated = sanitizeLocalSessions(legacySessions);
+        localStorage.setItem(LOCAL_SESSIONS_KEY, JSON.stringify(migrated));
+        return migrated;
+      }
+    }
+  } catch {
+    // Ignore storage read/parse errors
+  }
+
+  return [];
+}
+
+function buildMergedStats(localSessionsList) {
+  const cleanLocal = sanitizeLocalSessions(localSessionsList);
+  const mergedSessions = [...SEED_SESSIONS, ...cleanLocal];
   const counters = createEmptyScenarioCounters();
 
-  safeSessions.forEach((session) => {
+  mergedSessions.forEach((session) => {
     if (!Array.isArray(session?.answers)) return;
     session.answers.forEach((ans) => {
       if (!ans || !counters[ans.scenarioId]) return;
@@ -74,109 +159,45 @@ function buildStatsFromSessions(sessionsList) {
     });
   });
 
-  const totalParticipants = safeSessions.length;
+  const totalParticipants = mergedSessions.length;
   const overallAvg =
     totalParticipants > 0
       ? Math.round(
-          safeSessions.reduce((acc, s) => acc + (Number(s.scorePercent) || 0), 0) /
+          mergedSessions.reduce((acc, s) => acc + (Number(s.scorePercent) || 0), 0) /
             totalParticipants
         )
       : null;
 
   return {
-    version: 1,
+    version: 2,
     updatedAt: new Date().toISOString(),
+    seedCount: SEED_SESSIONS.length,
+    localCount: cleanLocal.length,
     totalParticipants,
     overallAvg,
-    sessions: safeSessions,
+    sessions: mergedSessions,
+    localSessions: cleanLocal,
     scenarioCounters: counters,
   };
 }
 
-function normalizePersistedStats(parsed) {
-  const safeSessions = Array.isArray(parsed?.sessions) ? parsed.sessions : [];
-  const baseCounters = createEmptyScenarioCounters();
-  const savedCounters =
-    parsed?.scenarioCounters && typeof parsed.scenarioCounters === 'object'
-      ? parsed.scenarioCounters
-      : null;
-
-  if (savedCounters) {
-    SCENARIOS.forEach((sc) => {
-      const existing = savedCounters[sc.id];
-      if (existing && typeof existing === 'object') {
-        baseCounters[sc.id] = {
-          attempts: Number(existing.attempts) || 0,
-          wrongCount: Number(existing.wrongCount) || 0,
-          linkClickCount: Number(existing.linkClickCount) || 0,
-        };
-      }
-    });
-  } else if (safeSessions.length > 0) {
-    return buildStatsFromSessions(safeSessions);
-  }
-
-  const totalParticipants =
-    typeof parsed?.totalParticipants === 'number'
-      ? parsed.totalParticipants
-      : safeSessions.length;
-
-  const overallAvg =
-    totalParticipants > 0
-      ? typeof parsed?.overallAvg === 'number'
-        ? parsed.overallAvg
-        : Math.round(
-            safeSessions.reduce((acc, s) => acc + (Number(s.scorePercent) || 0), 0) /
-              totalParticipants
-          )
-      : null;
-
-  return {
-    version: 1,
-    updatedAt: parsed?.updatedAt || new Date().toISOString(),
-    totalParticipants,
-    overallAvg,
-    sessions: safeSessions,
-    scenarioCounters: baseCounters,
-  };
-}
-
 export function loadPersistedStats() {
-  try {
-    const raw = localStorage.getItem(STATS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        return normalizePersistedStats(parsed);
-      }
-    }
-
-    // One-time migration if legacy key exists
-    const legacyRaw = localStorage.getItem(LEGACY_SESSIONS_KEY);
-    if (legacyRaw) {
-      const legacySessions = JSON.parse(legacyRaw);
-      if (Array.isArray(legacySessions) && legacySessions.length > 0) {
-        const migrated = buildStatsFromSessions(legacySessions);
-        localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(migrated));
-        return migrated;
-      }
-    }
-  } catch {
-    // Ignore JSON or storage access errors
-  }
-
-  return buildStatsFromSessions([]);
+  const localSessions = loadLocalOnlySessions();
+  return buildMergedStats(localSessions);
 }
 
 export function saveSessionResult({ answers }) {
-  const currentStats = loadPersistedStats();
+  const existingLocal = loadLocalOnlySessions();
   const totalCount = answers.length;
   const correctCount = answers.filter((a) => a.isCorrect).length;
   const linkClickCount = answers.filter((a) => a.action === 'clicked_link').length;
   const scorePercent = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+  const nextNumber = SEED_SESSIONS.length + existingLocal.length + 1;
 
   const newRecord = {
     sessionId: `katilimci-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    participantName: `Katılımcı ${nextNumber}`,
+    isSeed: false,
     completedAt: new Date().toISOString(),
     totalCount,
     correctCount,
@@ -191,73 +212,42 @@ export function saveSessionResult({ answers }) {
     })),
   };
 
-  const updatedSessions = [...currentStats.sessions, newRecord];
-  const updatedCounters = { ...currentStats.scenarioCounters };
-
-  SCENARIOS.forEach((sc) => {
-    const prev = updatedCounters[sc.id] || {
-      attempts: 0,
-      wrongCount: 0,
-      linkClickCount: 0,
-    };
-    updatedCounters[sc.id] = { ...prev };
-  });
-
-  newRecord.answers.forEach((ans) => {
-    const target = updatedCounters[ans.scenarioId];
-    if (!target) return;
-    target.attempts += 1;
-    if (!ans.isCorrect) {
-      target.wrongCount += 1;
-    }
-    if (ans.action === 'clicked_link') {
-      target.linkClickCount += 1;
-    }
-  });
-
-  const totalParticipants = updatedSessions.length;
-  const overallAvg =
-    totalParticipants > 0
-      ? Math.round(
-          updatedSessions.reduce((acc, s) => acc + (Number(s.scorePercent) || 0), 0) /
-            totalParticipants
-        )
-      : null;
-
-  const updatedStats = {
-    version: 1,
-    updatedAt: new Date().toISOString(),
-    totalParticipants,
-    overallAvg,
-    sessions: updatedSessions,
-    scenarioCounters: updatedCounters,
-  };
+  const updatedLocal = [...existingLocal, newRecord];
 
   try {
-    localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(updatedStats));
+    localStorage.setItem(LOCAL_SESSIONS_KEY, JSON.stringify(updatedLocal));
   } catch {
     // Ignore quota errors in restricted environments
   }
 
+  const updatedStats = buildMergedStats(updatedLocal);
   return { newRecord, updatedStats };
 }
 
 export function resetPersistedStats() {
-  const emptyStats = buildStatsFromSessions([]);
+  // Only clears locally added sessions; hardcoded 10 SEED_SESSIONS are NEVER removed
   try {
-    localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(emptyStats));
+    localStorage.setItem(LOCAL_SESSIONS_KEY, JSON.stringify([]));
+    localStorage.removeItem(STATS_STORAGE_KEY);
     localStorage.removeItem(LEGACY_SESSIONS_KEY);
   } catch {
     // Ignore storage errors
   }
-  return emptyStats;
+  return buildMergedStats([]);
 }
 
 export function computeInstructorStats(persistedStats) {
-  const normalized = normalizePersistedStats(persistedStats);
+  const baseStats =
+    persistedStats &&
+    Array.isArray(persistedStats.sessions) &&
+    persistedStats.sessions.length >= SEED_SESSIONS.length
+      ? persistedStats
+      : loadPersistedStats();
+
+  const scenariosById = Object.fromEntries(SCENARIOS.map((sc) => [sc.id, sc]));
 
   const scenarioStats = SCENARIOS.map((sc) => {
-    const counter = normalized.scenarioCounters[sc.id] || {
+    const counter = baseStats.scenarioCounters?.[sc.id] || {
       attempts: 0,
       wrongCount: 0,
       linkClickCount: 0,
@@ -283,10 +273,38 @@ export function computeInstructorStats(persistedStats) {
     return b.errorPercent - a.errorPercent;
   });
 
+  const sessions = baseStats.sessions.map((s, idx) => {
+    const wrongCategories = (s.answers || [])
+      .filter((a) => !a.isCorrect)
+      .map((a) => scenariosById[a.scenarioId]?.category || a.scenarioId);
+
+    return {
+      ...s,
+      participantName: s.participantName || `Katılımcı ${idx + 1}`,
+      wrongCategories,
+    };
+  });
+
+  const fullScoreCount = sessions.filter(
+    (s) => s.totalCount > 0 && s.correctCount === s.totalCount
+  ).length;
+
+  const totalLinkClicks = sessions.reduce(
+    (acc, s) => acc + (Number(s.linkClickCount) || 0),
+    0
+  );
+
   return {
-    totalParticipants: normalized.totalParticipants,
-    overallAvg: normalized.overallAvg,
-    sessions: normalized.sessions,
+    totalParticipants: baseStats.totalParticipants,
+    seedCount: baseStats.seedCount ?? SEED_SESSIONS.length,
+    localCount:
+      typeof baseStats.localCount === 'number'
+        ? baseStats.localCount
+        : Math.max(0, sessions.length - SEED_SESSIONS.length),
+    overallAvg: baseStats.overallAvg,
+    fullScoreCount,
+    totalLinkClicks,
+    sessions,
     scenarioStats,
   };
 }
@@ -337,68 +355,12 @@ export function saveInstructorAuth(nextAuth) {
   return merged;
 }
 
-export function buildParticipantSummary(answers, scenariosById) {
-  const wrongAnswers = answers.filter((a) => !a.isCorrect);
-  const linkClicks = answers.filter((a) => a.action === 'clicked_link');
-
-  if (wrongAnswers.length === 0) {
-    return 'Tüm mesajları doğru değerlendirdiniz. Hem sahte adresleri ve telaş yaratan ifadeleri fark ettiniz hem de gerçek resmi bilgilendirme mesajlarını doğru ayırt ettiniz.';
-  }
-
-  const missedTraps = wrongAnswers.filter((a) => a.isTrap);
-  const falseAlarms = wrongAnswers.filter((a) => !a.isTrap);
-
-  const themeCounts = {
-    odeme_ve_sahte_adres: 0,
-    panik_ve_aciliyet: 0,
-    duygusal_ve_iban: 0,
-  };
-
-  missedTraps.forEach((ans) => {
-    const sc = scenariosById[ans.scenarioId];
-    if (sc && themeCounts[sc.theme] !== undefined) {
-      themeCounts[sc.theme] += 1;
-    }
-  });
-
-  const parts = [];
-
-  if (linkClicks.length > 0) {
-    parts.push(
-      `${linkClicks.length} mesajda mavi yazılı adrese dokundunuz; gerçek hayatta mesaj içindeki mavi adreslere dokunmamak en önemli güvenlik adımıdır.`
-    );
-  }
-
-  if (missedTraps.length > 0) {
-    const topTheme = Object.entries(themeCounts).sort((a, b) => b[1] - a[1])[0];
-    if (topTheme && topTheme[1] > 0) {
-      if (topTheme[0] === 'panik_ve_aciliyet') {
-        parts.push(
-          'En çok "son gün" veya "2 saat içinde" gibi acele ettiren ve telaş yaratan tuzak mesajlarda dikkatli olmanız faydalı olacaktır.'
-        );
-      } else if (topTheme[0] === 'duygusal_ve_iban') {
-        parts.push(
-          'Yakınınızdan geliyor gibi görünen acil para isteklerinde kendi rehberinizdeki numarayı arayıp sesini duymadan işlem yapmamalısınız.'
-        );
-      } else {
-        parts.push(
-          'En çok kargo, HGS veya destek ödemesi görünümüyle sahte ödeme sayfasına yönlendiren mesajlara dikkat etmelisiniz.'
-        );
-      }
-    }
-  } else if (falseAlarms.length > 0) {
-    parts.push(
-      'Dolandırıcı tuzaklarının tamamını yakaladınız; yalnızca şifre veya ödeme istemeyen bazı resmi bilgilendirme mesajlarına da tedbirli yaklaşarak tuzak dediniz.'
-    );
-  }
-
-  return parts.slice(0, 2).join(' ');
-}
-
 export function exportSessionsToCsv(sessions) {
   const safeSessions = Array.isArray(sessions) ? sessions : [];
   const headers = [
     'Sira_No',
+    'Katilimci',
+    'Veri_Kaynagi',
     'Katilim_Zamani',
     'Toplam_Soru',
     'Dogru_Sayisi',
@@ -434,6 +396,8 @@ export function exportSessionsToCsv(sessions) {
 
     return [
       idx + 1,
+      session.participantName || `Katılımcı ${idx + 1}`,
+      session.isSeed ? 'Sabit Etkinlik Verisi' : 'Cihazda Eklenen Kayit',
       formattedDate,
       session.totalCount,
       session.correctCount,
@@ -446,7 +410,6 @@ export function exportSessionsToCsv(sessions) {
       .join(';');
   });
 
-  // Use semicolon delimiter + UTF-8 BOM so Turkish Excel opens columns cleanly
   const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\r\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

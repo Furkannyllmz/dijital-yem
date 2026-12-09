@@ -99,9 +99,9 @@ export default function SimulationScreen({
   }, [isAnswered, showLinkModal]);
 
   return (
-    <section className="w-full max-w-xl mx-auto space-y-4">
+    <section className="w-full max-w-[760px] mx-auto space-y-4 lg:space-y-5">
       {/* Progress Card */}
-      <div className="bg-white border-2 border-[#9CA3AF] rounded-2xl px-4 py-3.5 space-y-2.5 shadow-sm">
+      <div className="bg-white border-2 border-[#9CA3AF] rounded-2xl px-4 sm:px-6 py-3.5 sm:py-4 space-y-2.5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <div className="text-[20px] sm:text-[22px] font-extrabold text-[#111827]">
             Soru {currentIndex + 1} / {totalCount}
@@ -132,11 +132,11 @@ export default function SimulationScreen({
 
       {/* Decision Buttons (Before Answering) */}
       {!isAnswered && (
-        <div className="bg-white border-2 border-[#9CA3AF] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-sm">
+        <div className="bg-white border-2 border-[#9CA3AF] rounded-2xl p-4 sm:p-6 space-y-4 shadow-sm">
           <p className="text-center text-[20px] sm:text-[22px] font-extrabold text-[#111827]">
             Bu mesaj gerçek mi, yoksa tuzak mı?
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
             <button
               type="button"
               onClick={onSelectSafe}
@@ -162,7 +162,7 @@ export default function SimulationScreen({
       {isAnswered && feedback && (
         <div
           ref={feedbackRef}
-          className={`rounded-2xl p-4 sm:p-6 space-y-5 border-[3px] shadow-sm ${
+          className={`rounded-2xl p-4 sm:p-6 lg:p-7 space-y-5 border-[3px] shadow-sm ${
             feedback.isCorrect
               ? 'bg-[#F0FDF4] border-[#15803D]'
               : 'bg-[#FEF2F2] border-[#B91C1C]'
