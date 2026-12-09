@@ -4,7 +4,6 @@ import { SCENARIOS, shuffleScenarios } from './data/scenarios';
 import {
   loadPersistedStats,
   saveSessionResult,
-  resetPersistedStats,
   loadInstructorAuth,
   saveInstructorAuth,
 } from './utils/storage';
@@ -141,11 +140,6 @@ export default function App() {
     setInstructorAuth(updatedAuth);
   };
 
-  const handleClearSessions = () => {
-    const cleared = resetPersistedStats();
-    setPersistedStats(cleared);
-  };
-
   const currentScenario = scenarioQueue[currentIndex] || null;
 
   return (
@@ -228,7 +222,6 @@ export default function App() {
           onLoginSuccess={handleInstructorLoginSuccess}
           onLogout={handleInstructorLogout}
           onUpdatePassword={handleInstructorPasswordUpdate}
-          onClearSessions={handleClearSessions}
           onClose={handleCloseInstructorPanel}
         />
       )}

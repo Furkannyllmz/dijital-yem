@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   X,
   Download,
-  Trash2,
   LogOut,
   Lock,
   KeyRound,
@@ -33,12 +32,10 @@ export default function InstructorModal({
   onLoginSuccess,
   onLogout,
   onUpdatePassword,
-  onClearSessions,
   onClose,
 }) {
   const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const [showPasswordChange, setShowPasswordChange] = useState(false);
   const [newPassword, setNewPassword] = useState('');
@@ -67,12 +64,7 @@ export default function InstructorModal({
     onUpdatePassword(trimmed);
     setNewPassword('');
     setShowPasswordChange(false);
-    setPasswordSavedMessage('Eğitmen şifresi güncellendi ve tarayıcıya kaydedildi.');
-  };
-
-  const handleConfirmReset = () => {
-    onClearSessions();
-    setConfirmReset(false);
+    setPasswordSavedMessage('Eğitmen şifresi güncellendi.');
   };
 
   // Unauthenticated View: Persistent Password Gate
@@ -184,7 +176,7 @@ export default function InstructorModal({
               Eğitmen İstatistik Paneli
             </h2>
             <p className="text-[17px] sm:text-[18px] text-[#1F2937] font-medium mt-1">
-              KVKK uyumlu {stats.seedCount} sabit etkinlik kaydı yüklüdür; yeni çözümler otomatik eklenir.
+              Etkinlik katılımcılarının simülasyon sonuçları ve senaryo bazlı hata analizleri.
             </p>
           </div>
 
@@ -278,7 +270,7 @@ export default function InstructorModal({
               {stats.totalParticipants}
             </div>
             <div className="text-[15px] font-semibold text-[#374151]">
-              {stats.seedCount} sabit + {stats.localCount} yeni kayıt
+              Simülasyonu tamamlayan kişi
             </div>
           </div>
 
@@ -441,10 +433,10 @@ export default function InstructorModal({
           </div>
         </div>
 
-        {/* Section 2: Participant Results (Katılımcı 1..10 + Local) */}
+        {/* Section 2: Participant Results */}
         <div className="space-y-3">
           <h3 className="text-[20px] sm:text-[22px] font-extrabold text-[#111827]">
-            Katılımcı Sonuçları (KVKK Uyumlu Anonim Kayıtlar)
+            Katılımcı Sonuçları
           </h3>
 
           {/* Desktop Table View */}
@@ -453,7 +445,6 @@ export default function InstructorModal({
               <thead>
                 <tr className="bg-[#E5E7EB] border-b-2 border-[#9CA3AF] text-[16px] text-[#111827]">
                   <th className="py-3 px-4 font-extrabold">Katılımcı</th>
-                  <th className="py-3 px-4 font-extrabold">Kayıt Türü</th>
                   <th className="py-3 px-4 font-extrabold">Doğru / Toplam</th>
                   <th className="py-3 px-4 font-extrabold">Sahte Link</th>
                   <th className="py-3 px-4 font-extrabold">Hata Yapılan Senaryolar</th>
@@ -465,17 +456,6 @@ export default function InstructorModal({
                   <tr key={session.sessionId || idx} className="hover:bg-[#F9FAFB]">
                     <td className="py-3 px-4 font-extrabold text-[#111827] whitespace-nowrap">
                       {session.participantName}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <span
-                        className={`inline-block text-[14px] font-bold px-2.5 py-0.5 rounded-md border ${
-                          session.isSeed
-                            ? 'bg-[#F3F4F6] text-[#1F2937] border-[#9CA3AF]'
-                            : 'bg-[#EEF2FF] text-[#1E1B4B] border-[#6366F1]'
-                        }`}
-                      >
-                        {session.isSeed ? 'Etkinlik Verisi' : 'Yeni Kayıt'}
-                      </span>
                     </td>
                     <td className="py-3 px-4 font-bold text-[#111827] whitespace-nowrap">
                       {session.correctCount} / {session.totalCount}
@@ -511,20 +491,9 @@ export default function InstructorModal({
                 className="bg-[#F3F4F6] border border-[#9CA3AF] rounded-xl p-3.5 space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[19px] font-extrabold text-[#111827]">
-                      {session.participantName}
-                    </span>
-                    <span
-                      className={`inline-block text-[13px] font-bold px-2 py-0.5 rounded border ${
-                        session.isSeed
-                          ? 'bg-white text-[#1F2937] border-[#9CA3AF]'
-                          : 'bg-[#EEF2FF] text-[#1E1B4B] border-[#6366F1]'
-                      }`}
-                    >
-                      {session.isSeed ? 'Etkinlik' : 'Yeni'}
-                    </span>
-                  </div>
+                  <span className="text-[19px] font-extrabold text-[#111827]">
+                    {session.participantName}
+                  </span>
                   <span
                     className={`inline-block text-[17px] font-extrabold px-3 py-0.5 rounded-lg border ${getScoreBadgeClass(
                       session.scorePercent
@@ -551,63 +520,17 @@ export default function InstructorModal({
           </div>
         </div>
 
-        {/* Actions: CSV Download & Local-Only Reset */}
-        <div className="pt-4 border-t-2 border-[#D1D5DB] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        {/* Bottom Action: CSV Download Only */}
+        <div className="pt-4 border-t-2 border-[#D1D5DB] flex justify-end">
           <button
             type="button"
             disabled={stats.sessions.length === 0}
             onClick={() => exportSessionsToCsv(stats.sessions)}
-            className="w-full lg:w-auto min-h-[56px] px-6 py-3.5 rounded-xl text-[18px] font-extrabold bg-[#15803D] hover:bg-[#14532D] text-white flex items-center justify-center gap-2.5"
+            className="w-full sm:w-auto min-h-[56px] px-6 py-3.5 rounded-xl text-[18px] font-extrabold bg-[#15803D] hover:bg-[#14532D] text-white flex items-center justify-center gap-2.5"
           >
             <Download className="w-5 h-5 shrink-0" />
             <span>Verileri CSV Olarak İndir</span>
           </button>
-
-          {!confirmReset ? (
-            <button
-              type="button"
-              disabled={stats.localCount === 0}
-              onClick={() => setConfirmReset(true)}
-              className={`w-full lg:w-auto min-h-[56px] px-6 py-3.5 rounded-xl text-[18px] font-extrabold border-2 flex items-center justify-center gap-2 ${
-                stats.localCount === 0
-                  ? 'border-[#9CA3AF] bg-[#F3F4F6] text-[#4B5563] cursor-not-allowed'
-                  : 'border-[#B91C1C] text-[#B91C1C] hover:bg-[#FEF2F2]'
-              }`}
-            >
-              <Trash2 className="w-5 h-5 shrink-0" />
-              <span>
-                {stats.localCount > 0
-                  ? `Eklenen Lokal Verileri Temizle (${stats.localCount})`
-                  : 'Eklenen Lokal Veri Yok (10 Sabit Veri Korunur)'}
-              </span>
-            </button>
-          ) : (
-            <div
-              className="w-full lg:w-auto bg-[#FEF2F2] border-2 border-[#B91C1C] p-4 rounded-xl space-y-3"
-              role="alertdialog"
-              aria-label="Lokal verileri temizleme onayı"
-            >
-              <p className="text-[18px] font-extrabold text-[#7F1D1D]">
-                Sonradan eklenen {stats.localCount} lokal kayıt silinsin mi? ({stats.seedCount} sabit etkinlik verisi korunur.)
-              </p>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="min-h-[52px] px-4 py-2.5 rounded-xl bg-white border-2 border-[#4B5563] text-[#111827] text-[17px] font-extrabold"
-                >
-                  Vazgeç
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmReset}
-                  className="min-h-[52px] px-4 py-2.5 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-[17px] font-extrabold"
-                >
-                  Evet, Temizle
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>

@@ -360,7 +360,6 @@ export function exportSessionsToCsv(sessions) {
   const headers = [
     'Sira_No',
     'Katilimci',
-    'Veri_Kaynagi',
     'Katilim_Zamani',
     'Toplam_Soru',
     'Dogru_Sayisi',
@@ -397,7 +396,6 @@ export function exportSessionsToCsv(sessions) {
     return [
       idx + 1,
       session.participantName || `Katılımcı ${idx + 1}`,
-      session.isSeed ? 'Sabit Etkinlik Verisi' : 'Cihazda Eklenen Kayit',
       formattedDate,
       session.totalCount,
       session.correctCount,
